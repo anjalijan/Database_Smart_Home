@@ -1,0 +1,200 @@
+version: '3.9'
+
+services:
+  fastapi_notifications:
+    build:
+      context: ./fastapi
+      dockerfile: Dockerfile
+    container_name: fastapi_notifications
+    ports:
+      - "8100:8100"
+    depends_on:
+      - postgres
+      - mongodb_notifications
+    networks:
+      - app_network
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      POSTGRES_USER: postgres_user
+      POSTGRES_PASSWORD: 12345
+      POSTGRES_DB: smart_home_system
+
+
+  mongodb_notifications:
+    image: mongo:6
+    container_name: mongodb_notifications
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - app_network
+
+  smtp4dev:
+    image: rnwood/smtp4dev
+    container_name: smtp4dev
+    ports:
+      - "3000:80"
+      - "25:25"
+    networks:
+      - app_network
+
+  fastapi_app:
+    build: ./app
+    container_name: fastapi_app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+    environment:
+      DB_HOST: postgres 
+      DB_PORT: 5432
+      POSTGRES_USER: postgres_user
+      POSTGRES_PASSWORD: 12345
+      POSTGRES_DB: smart_home_system
+    networks:
+      - app_network
+
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=postgres_user
+      - POSTGRES_PASSWORD=12345
+      - POSTGRES_DB=smart_home_system
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - redis
+      - postgres
+    ports:
+      - "8150:8150"
+    env_file:
+      - ./backend/.env
+    networks:
+      - app_network
+
+  redis:
+    image: redis:latest
+    container_name: redis-server
+    ports:
+      - "6379:6379"
+    networks:
+      - app_network
+
+  postgres:
+    image: postgres
+    container_name: postgres-container
+    environment:
+      POSTGRES_USER: postgres_user
+      POSTGRES_PASSWORD: 12345
+      POSTGRES_DB: smart_home_system
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      
+    networks:
+      - app_network
+
+
+  mqtt-broker:
+    image: eclipse-mosquitto:latest
+    container_name: mqtt-broker
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+    networks:
+      - app_network
+
+  publisher:
+    build:
+      context: ./publish
+    container_name: publisher
+    depends_on:
+      - redis
+      - mqtt-broker
+      - postgres
+    volumes:
+      - ./publish:/app
+      - ./encryption_key_user1.key:/app/encryption_key_user1.key
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - MQTT_BROKER_HOST=mqtt-broker
+      - MQTT_BROKER_PORT=1883
+    networks:
+      - app_network
+
+  subscriber:
+    build:
+      context: ./subscribe
+    container_name: subscriber
+    depends_on:
+      - redis
+      - mqtt-broker
+      - postgres
+    volumes:
+      - ./subscribe:/app
+      - ./encryption_key_user1.key:/app/encryption_key_user1.key
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - MQTT_BROKER_HOST=mqtt-broker
+      - MQTT_BROKER_PORT=1883
+    networks:
+      - app_network
+
+  influxdb:
+    image: influxdb:latest
+    container_name: influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      INFLUXDB_ADMIN_USER: ${INFLUXDB_ADMIN_USER}
+      INFLUXDB_ADMIN_PASSWORD: ${INFLUXDB_ADMIN_PASSWORD}
+      INFLUXDB_BUCKET: ${INFLUXDB_BUCKET}
+    volumes:
+      - ./config/influxdb_custom:/docker-entrypoint-initdb.d
+      - ./data/influxdb_data:/var/lib/influxdb
+    networks:
+      - app_network
+
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    depends_on:
+      - postgres
+      - redis
+      - influxdb
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./config/grafana_custom:/docker-entrypoint-initdb.d
+      - ./data/grafana_data:/var/lib/grafana 
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin # Default Grafana username
+      - GF_SECURITY_ADMIN_PASSWORD=12345 # Default Grafana password
+    networks:
+      - app_network
+
+ 
+volumes:
+  postgres_data:
+  mongo_data:
+  influxdb_data:
+
+networks:
+  app_network:
+    driver: bridge

@@ -1,0 +1,58 @@
+CREATE_USERS_TABLE = """
+CREATE TABLE IF NOT EXISTS Users (
+    UserID SERIAL PRIMARY KEY,
+    FirstName VARCHAR(255),
+    LastName VARCHAR(255),
+    Email VARCHAR(255) UNIQUE
+);
+"""
+
+CREATE_HOUSE_TABLE = """
+CREATE TABLE IF NOT EXISTS House (
+    HouseID SERIAL PRIMARY KEY,
+    AddressLine1 VARCHAR(255),
+    AddressLine2 VARCHAR(255),
+    City VARCHAR(255)
+);
+"""
+
+CREATE_HOUSEUSER_TABLE = """
+CREATE TABLE IF NOT EXISTS HouseUser (
+    UserType VARCHAR(50),
+    HouseID INT,
+    UserID INT,
+    StartDate DATE,
+    EndDate DATE,
+    PRIMARY KEY (HouseID, UserID),
+    FOREIGN KEY (HouseID) REFERENCES House(HouseID),
+    FOREIGN KEY (UserID) REFERENCES Users(UserID)
+);
+"""
+
+CREATE_CALENDAR_TABLE = """
+CREATE TABLE IF NOT EXISTS Calendar (
+    CalendarID SERIAL PRIMARY KEY,
+    HouseID INT NOT NULL,
+    UserID INT NOT NULL,
+    Title VARCHAR(100) NOT NULL,
+    Description TEXT,
+    CreatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (HouseID, UserID) REFERENCES HouseUser (HouseID, UserID) ON DELETE CASCADE
+);
+"""
+
+CREATE_CALENDAR_ENTRIES_TABLE = """
+CREATE TABLE IF NOT EXISTS calendar_entries (
+    entry_id SERIAL PRIMARY KEY,
+    calendarid INTEGER NOT NULL REFERENCES calendar(calendarid) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    start_time TIMESTAMP NOT NULL,
+    end_time TIMESTAMP NOT NULL,
+    is_recurring BOOLEAN DEFAULT FALSE,
+    recurrence_pattern TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+"""

@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+psycopg2-binary  # For PostgreSQL
+influxdb-client  # For InfluxDB
+python-dotenv    # For .env support
+psycopg
+loguru
+pydantic-settings
+pydantic
+psycopg_pool
+python-dotenv
+asyncpg
